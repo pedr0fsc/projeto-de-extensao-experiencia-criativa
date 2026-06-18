@@ -46,7 +46,7 @@ projeto-de-extensao-sindrome_do_x_fragil/
 
 ## 🚀 Guia de Instalação e Execução
 
-Acesse nosso [Guia de instalação](https://youtu.be/48tgVu_uaJQ) e o nosso [Guia do usuário](https://youtu.be/WrB756tM2dw) para mais informações.
+Acesse nosso [Guia de instalação](https://drive.google.com/file/d/1iegO8FKe_lRSLhylfPG5Lp-5RuH4qPmM/view?usp=drive_link) e o nosso [Guia do usuário](https://drive.google.com/file/d/1bYVo2uT7AwqL2YgWAw_HQuYQv8qae8mi/view?usp=drive_link) para mais informações.
 
 ### 🐳 Para Usuários (Instalação via Docker)
 Ideal para rodar a aplicação pronta de forma simples e padronizada.
