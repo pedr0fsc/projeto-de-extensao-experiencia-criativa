@@ -1,10 +1,15 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import './modal-cadastrar-medico-estilos.css'
-import { formatarCPF, formatarTelefone, limparFormatacao } from '../../utils/mascaras'
+import { formatarCPF, formatarTelefone, formatarCRM, validarEmail, limparFormatacao } from '../../utils/mascaras'
 import { useAlerta } from '../alerta'
 
 interface Props {
     onFechar: () => void
+}
+
+interface Instituicao {
+    id: number
+    nome_fantasia: string
 }
 
 export function ModalCadastrarMedico({ onFechar }: Props) {
@@ -15,11 +20,30 @@ export function ModalCadastrarMedico({ onFechar }: Props) {
     const [mostrarSenha, setMostrarSenha] = useState(false)
     const [telefone, setTelefone] = useState('')
     const [crm, setCrm] = useState('')
+    const [idInstituto, setIdInstituto] = useState<number | null>(null)
+    const [instituicoes, setInstituicoes] = useState<Instituicao[]>([])
     const [tipo, setTipo] = useState<'Médico' | 'Administrador'>('Médico')
     const [loading, setLoading] = useState(false)
+    const [tentouSubmit, setTentouSubmit] = useState(false)
     const { mostrarAlerta } = useAlerta()
 
+    useEffect(() => {
+        fetch('/api/instituicoes')
+            .then(res => res.json())
+            .then(data => setInstituicoes(data || []))
+            .catch(err => console.error('Erro ao carregar instituições:', err))
+    }, [])
+
+    const erros = {
+        nome: !nome.trim(),
+        email: !validarEmail(email),
+        cpf: limparFormatacao(cpf).length !== 11,
+        senha: !senha,
+    }
+
     const handleConcluir = async () => {
+        setTentouSubmit(true)
+        if (Object.values(erros).some(Boolean)) return
         setLoading(true)
         try {
             const response = await fetch('/api/usuario', {
@@ -32,7 +56,8 @@ export function ModalCadastrarMedico({ onFechar }: Props) {
                     senha,
                     telefone: limparFormatacao(telefone),
                     tipo,
-                    crm: tipo === 'Médico' ? crm : undefined
+                    crm: tipo === 'Médico' ? crm : undefined,
+                    id_instituto: idInstituto || undefined
                 })
             })
             const data = await response.json()
@@ -61,34 +86,49 @@ export function ModalCadastrarMedico({ onFechar }: Props) {
 
                 <div className='modal-corpo'>
                     <div className='form-campo'>
-                        <label>Nome completo</label>
-                        <input type="text" value={nome} onChange={e => setNome(e.target.value)} />
+                        <label>Nome completo *</label>
+                        <input
+                            type="text"
+                            value={nome}
+                            onChange={e => setNome(e.target.value)}
+                            className={tentouSubmit && erros.nome ? 'input-erro' : ''}
+                        />
+                        {tentouSubmit && erros.nome && <p className='campo-erro-msg'>Nome é obrigatório</p>}
                     </div>
                     <div className='form-campo'>
-                        <label>E-mail</label>
-                        <input type="email" value={email} onChange={e => setEmail(e.target.value)} />
+                        <label>E-mail *</label>
+                        <input
+                            type="email"
+                            value={email}
+                            onChange={e => setEmail(e.target.value)}
+                            className={tentouSubmit && erros.email ? 'input-erro' : ''}
+                        />
+                        {tentouSubmit && erros.email && <p className='campo-erro-msg'>E-mail inválido (deve conter @)</p>}
                     </div>
                     <div className='form-linha'>
                         <div className='form-campo'>
-                            <label>CPF</label>
-                            <input 
-                                type="text" 
-                                value={cpf} 
-                                onChange={e => setCpf(formatarCPF(e.target.value))} 
+                            <label>CPF *</label>
+                            <input
+                                type="text"
+                                value={cpf}
+                                onChange={e => setCpf(formatarCPF(e.target.value))}
                                 maxLength={14}
                                 placeholder="000.000.000-00"
+                                className={tentouSubmit && erros.cpf ? 'input-erro' : ''}
                             />
+                            {tentouSubmit && erros.cpf && <p className='campo-erro-msg'>CPF inválido</p>}
                         </div>
                         <div className='form-campo'>
-                            <label>Senha</label>
+                            <label>Senha *</label>
                             <div className='password-input-wrapper'>
-                                <input 
-                                    type={mostrarSenha ? 'text' : 'password'} 
-                                    value={senha} 
-                                    onChange={e => setSenha(e.target.value)} 
+                                <input
+                                    type={mostrarSenha ? 'text' : 'password'}
+                                    value={senha}
+                                    onChange={e => setSenha(e.target.value)}
+                                    className={tentouSubmit && erros.senha ? 'input-erro' : ''}
                                 />
-                                <button 
-                                    type="button" 
+                                <button
+                                    type="button"
                                     className='password-toggle-btn'
                                     onClick={() => setMostrarSenha(!mostrarSenha)}
                                     title={mostrarSenha ? "Ocultar senha" : "Mostrar senha"}
@@ -105,36 +145,49 @@ export function ModalCadastrarMedico({ onFechar }: Props) {
                                     )}
                                 </button>
                             </div>
+                            {tentouSubmit && erros.senha && <p className='campo-erro-msg'>Senha é obrigatória</p>}
                         </div>
                     </div>
                     <div className='form-linha'>
                         <div className='form-campo'>
                             <label>Telefone</label>
-                            <input 
-                                type="text" 
-                                value={telefone} 
-                                onChange={e => setTelefone(formatarTelefone(e.target.value))} 
+                            <input
+                                type="text"
+                                value={telefone}
+                                onChange={e => setTelefone(formatarTelefone(e.target.value))}
                                 maxLength={15}
                                 placeholder="(00) 00000-0000"
                             />
                         </div>
                         <div className='form-campo'>
                             <label>Tipo</label>
-                            <select value={tipo} onChange={e => setTipo(e.target.value as any)}>
+                            <select value={tipo} onChange={e => setTipo(e.target.value as 'Médico' | 'Administrador')}>
                                 <option value="Médico">Médico</option>
                                 <option value="Administrador">Administrador</option>
                             </select>
                         </div>
                     </div>
                     {tipo === 'Médico' && (
-                        <div className='form-campo'>
-                            <label>CRM</label>
-                            <input 
-                                type="text" 
-                                value={crm} 
-                                onChange={e => setCrm(e.target.value)} 
-                                maxLength={10}
-                            />
+                        <div className='form-linha'>
+                            <div className='form-campo'>
+                                <label>CRM</label>
+                                <input
+                                    type="text"
+                                    value={crm}
+                                    onChange={e => setCrm(formatarCRM(e.target.value))}
+                                    maxLength={9}
+                                    placeholder="000000/SP"
+                                />
+                            </div>
+                            <div className='form-campo'>
+                                <label>Instituição</label>
+                                <select value={idInstituto === null ? '' : idInstituto} onChange={e => setIdInstituto(e.target.value === "" ? null : Number(e.target.value))}>
+                                    <option value="">Selecione uma instituição</option>
+                                    {instituicoes.map(inst => (
+                                        <option key={inst.id} value={inst.id}>{inst.nome_fantasia}</option>
+                                    ))}
+                                </select>
+                            </div>
                         </div>
                     )}
                 </div>
@@ -150,4 +203,5 @@ export function ModalCadastrarMedico({ onFechar }: Props) {
         </div>
     )
 }
+
 export default ModalCadastrarMedico
